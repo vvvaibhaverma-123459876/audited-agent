@@ -70,7 +70,7 @@ class ReactAgent:
 
     def run(self, query: str) -> AgentResult:
         """Execute the full ReAct loop for a query. Returns AgentResult."""
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
         db_run = Run(query=query, status="running", created_at=now)
         self.session.add(db_run)
         self.session.commit()
@@ -160,7 +160,7 @@ class ReactAgent:
         # Update run record
         db_run.answer = answer
         db_run.status = "success" if success else "error"
-        db_run.finished_at = datetime.datetime.utcnow()
+        db_run.finished_at = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
         self.session.commit()
 
         return AgentResult(

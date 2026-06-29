@@ -23,7 +23,7 @@ def session():
 @pytest.fixture
 def run_id(session):
     import datetime
-    run = Run(query="test query", status="running", created_at=datetime.datetime.utcnow())
+    run = Run(query="test query", status="running", created_at=datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
     session.add(run)
     session.commit()
     return run.id
@@ -62,9 +62,9 @@ class TestAuditLogger:
         from audited_agent.audit.chain import compute_entry_hash
         prev = "0" * 64
         h1 = compute_entry_hash(prev, run_id, 0, "thought", "hello", None, None, None,
-                                 datetime.datetime.utcnow().isoformat())
+                                 datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat())
         h2 = compute_entry_hash(prev, run_id, 0, "thought", "world", None, None, None,
-                                 datetime.datetime.utcnow().isoformat())
+                                 datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None).isoformat())
         assert h1 != h2
 
 
@@ -131,7 +131,7 @@ class TestVerifyChain:
             .where(AuditEntry.id == e1.id)
             .values(seq=2)
         )
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
         fake_prev = e0.entry_hash
         fake_hash = compute_entry_hash(fake_prev, run_id, 1, "thought", "injected", None, None, None, now.isoformat())
         session.execute(

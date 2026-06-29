@@ -29,7 +29,7 @@ class Run(Base):
     query = Column(Text, nullable=False)
     answer = Column(Text, nullable=True)
     status = Column(String(32), nullable=False, default="running")
-    created_at = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
     finished_at = Column(DateTime, nullable=True)
 
     def to_dict(self) -> dict:
@@ -51,7 +51,7 @@ class AuditEntry(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     run_id = Column(Integer, nullable=False, index=True)
     seq = Column(Integer, nullable=False)  # sequence within the run
-    timestamp = Column(DateTime, nullable=False, default=datetime.datetime.utcnow)
+    timestamp = Column(DateTime, nullable=False, default=lambda: datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
     step_type = Column(
         String(32),
         nullable=False,

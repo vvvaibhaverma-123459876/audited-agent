@@ -45,7 +45,7 @@ class AuditLogger:
         token_count: int | None = None,
     ) -> AuditEntry:
         """Append a new audit entry. Never updates or deletes existing rows."""
-        now = datetime.datetime.utcnow()
+        now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
         prev_hash = self._last_hash()
 
         entry_hash = compute_entry_hash(
