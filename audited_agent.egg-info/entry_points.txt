@@ -1,0 +1,2 @@
+[console_scripts]
+audited-agent = audited_agent.cli:main
