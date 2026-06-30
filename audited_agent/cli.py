@@ -23,25 +23,47 @@ def _get_session():
     return SessionLocal()
 
 
-def _get_llm():
+def _get_llm(query: str = ""):
     api_key = os.environ.get("OPENAI_API_KEY", "")
     if api_key:
         from .llm.openai_llm import OpenAILLM
         return OpenAILLM(api_key=api_key)
     from .llm.mock_llm import MockLLM
     print("[WARNING] OPENAI_API_KEY not set — using mock LLM. Set OPENAI_API_KEY for real responses.", file=sys.stderr)
-    return MockLLM(
-        responses=[
-            "Thought: I need to calculate 2^32 and find when Python was created.\n"
-            "Action: calculator\n"
-            "Action Input: 2**32",
-            "Thought: 2^32 is 4294967296. Now I need to find when Python was created.\n"
-            "Action: wikipedia\n"
-            "Action Input: Python programming language history",
-            "Thought: Python was created by Guido van Rossum and first released in 1991.\n"
-            "Final Answer: 2^32 = 4,294,967,296. Python was first released in 1991 by Guido van Rossum.",
-        ]
+    q = query.lower()
+    # Detect math expressions: digits + operators
+    import re
+    has_math = bool(re.search(r'\d[\d\s\+\-\*\/\^\%\(\)\.]*[\+\-\*\/\^\%]\s*\d', q)) or any(
+        w in q for w in ("calculate", "compute", "factorial", "sqrt", "power", "modulo")
     )
+    has_fact = any(w in q for w in (
+        "who", "when", "where", "what is", "history", "invented", "born", "created",
+        "founded", "discover", "capital", "president", "author", "wrote",
+    ))
+    if has_math:
+        # Extract a plausible math expression from the query
+        expr_match = re.search(r'(\d[\d\s\+\-\*\/\^\%\(\)\.]*[\+\-\*\/\^\%]\s*\d[\d\s\+\-\*\/\^\%\(\)\.]*)', query)
+        expr = expr_match.group(1).strip().replace("^", "**") if expr_match else "1+1"
+        try:
+            answer = str(eval(expr, {"__builtins__": {}}))  # noqa: S307
+        except Exception:
+            answer = expr  # pass raw to calculator tool
+        responses = [
+            f"Thought: I need to calculate this expression.\nAction: calculator\nAction Input: {expr}",
+            f"Thought: The calculator returned {answer}.\nFinal Answer: {answer}",
+        ]
+    elif has_fact:
+        topic = re.sub(r'^(who|when|where|what is|tell me about)\s+', '', q).strip()
+        responses = [
+            f"Thought: I should look this up on Wikipedia.\nAction: wikipedia\nAction Input: {topic}",
+            f"Thought: I found relevant information about {topic}.\nFinal Answer: Based on Wikipedia, {topic} is a notable topic. (Run with OPENAI_API_KEY for a real answer.)",
+        ]
+    else:
+        responses = [
+            f"Thought: I'll search for information about this query.\nAction: search\nAction Input: {query}",
+            f"Thought: I have enough information to answer.\nFinal Answer: (Mock response — set OPENAI_API_KEY for a real answer to: {query})",
+        ]
+    return MockLLM(responses=responses)
 
 
 def cmd_run(args: argparse.Namespace) -> None:
@@ -49,7 +71,7 @@ def cmd_run(args: argparse.Namespace) -> None:
     from .tools import DEFAULT_TOOLS
 
     session = _get_session()
-    llm = _get_llm()
+    llm = _get_llm(args.query)
     agent = ReactAgent(llm=llm, tools=list(DEFAULT_TOOLS), session=session)
 
     print(f"\n{'='*60}")
